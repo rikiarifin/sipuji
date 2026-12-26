@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIPUJI · SMP Negeri 3 Sepatan Timur</title>
+<link rel="icon" type="image/svg+xml" href="/sipuji/ikon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/sipuji/ikon-32.png">
+<link rel="apple-touch-icon" href="/sipuji/ikon-192.png">
+<meta name="description" content="SIPUJI - Sistem Perangkat Ujian SMP Negeri 3 Sepatan Timur">
+<meta name="author" content="Riki Arifin, S.Psi">
+<meta name="theme-color" content="#1442a8">
+<style>
+  html,body{margin:0;height:100%;font-family:Arial,Helvetica,sans-serif;background:#1442a8;color:#fff}
+  #muat{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;box-sizing:border-box}
+  img{width:88px;height:88px}
+  h1{margin:10px 0;font-size:28px;letter-spacing:1px}
+  p{margin:0 0 12px;color:#e3ecff;font-size:16px;line-height:1.5}
+  #gagal{display:none;max-width:380px}
+  #gagal a,#gagal button{display:inline-block;margin:6px;padding:12px 18px;border-radius:12px;border:0;font-size:16px;font-weight:bold;cursor:pointer;text-decoration:none}
+  #gagal button{background:#f2b705;color:#0b1f3a}#gagal a{background:rgba(255,255,255,.18);color:#fff}
+  .putar{width:38px;height:38px;border:4px solid rgba(242,183,5,.3);border-top-color:#f2b705;border-radius:50%;margin:16px auto;animation:p .9s linear infinite}
+  @keyframes p{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="muat">
+  <div id="tunggu"><img alt="" src="/sipuji/ikon.svg"><div class="putar"></div><p>Membuka SIPUJI</p></div>
+  <div id="gagal"><img alt="Logo SIPUJI" src="/sipuji/ikon.svg"><h1>SIPUJI</h1>
+    <p>Aplikasi belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.</p>
+    <button type="button" onclick="location.reload()">Coba lagi</button><a id="alt" href="#">Buka lewat Google</a>
+  </div>
+</div>
+<script>
+/* Halaman pembuka SIPUJI. File ini tidak perlu diubah saat aplikasi diperbarui: tampilan diambil dari
+   Apps Script (?mode=html), dan perintah ke server dikirim lewat doPost tanpa akun Google. */
+var API = 'https://script.google.com/macros/s/AKfycbzcIKyKmgLIegnOeLTUzOwPAk0xvA5LQYB6Q851jAbC8JDHbWIaNkrIGFzI-TRXA51Agw/exec';
+var SIMPAN = 'sipuji-tampilan', KUNCI = location.origin + '/__sipuji/smpn3septim.html';
+document.getElementById('alt').href = API;
+
+/* dijalankan di dalam halaman aplikasi */
+function shim(API, SIMPAN, KUNCI, dariSimpanan) {
+  function kirim(nama, args, st) {
+    fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: nama, args: args }) })
+      .then(function (r) { if (!r.ok) throw new Error('Server sedang sibuk (' + r.status + '). Coba lagi sebentar.'); return r.text(); })
+      .then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('Server sedang sibuk. Coba lagi sebentar.'); } })
+      .then(function (o) { if (o.ok) { if (st.ok) st.ok(o.result, st.uo); } else throw new Error(o.error || 'Permintaan gagal.'); })
+      .catch(function (e) {
+        if (/Failed to fetch|NetworkError|Load failed/i.test(e.message)) e = new Error('Gagal menghubungi server. Periksa koneksi internet.');
+        if (st.no) st.no(e, st.uo); else console.error(e);
+      });
+  }
+  function run(st) {
+    return new Proxy({}, { get: function (_, n) {
+      if (n === 'withSuccessHandler') return function (f) { return run(Object.assign({}, st, { ok: f })); };
+      if (n === 'withFailureHandler') return function (f) { return run(Object.assign({}, st, { no: f })); };
+      if (n === 'withUserObject') return function (o) { return run(Object.assign({}, st, { uo: o })); };
+      if (typeof n !== 'string' || n === 'then') return undefined;
+      return function () { kirim(n, [].slice.call(arguments), st); };
+    } });
+  }
+  window.google = { script: { run: run({}), host: {}, url: { getLocation: function (f) { f({ hash: '', parameter: {}, parameters: {} }); } } } };
+  function ambil() {
+    return fetch(API + '?mode=html&t=' + Date.now(), { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (h) {
+      if (h.indexOf('id="home"') < 0 || !window.caches) return;
+      return caches.open(SIMPAN).then(function (c) { return c.put(KUNCI, new Response(h, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); });
+    });
+  }
+  window.__segarkan = function () { var ya = function () { location.reload(); }; ambil().then(ya, ya); };   // tombol "Muat ulang" pada pemberitahuan versi baru
+  if (dariSimpanan) setTimeout(function () { ambil().catch(function () {}); }, 4000);
+}
+function tampilkan(h, lama) {
+  var ikon = '<link rel="icon" type="image/svg+xml" href="/sipuji/ikon.svg"><link rel="icon" type="image/png" sizes="32x32" href="/sipuji/ikon-32.png"><link rel="apple-touch-icon" href="/sipuji/ikon-192.png">';
+  var s = ikon + '<script>(' + shim.toString() + ')(' + [API, SIMPAN, KUNCI, !!lama].map(function (x) { return JSON.stringify(x); }).join(',') + ');<\/script>';
+  h = h.replace(/<head[^>]*>/i, function (m) { return m + s; });
+  document.open(); document.write(h); document.close();
+}
+function baca() { try { return !window.caches ? Promise.resolve(null) : caches.open(SIMPAN).then(function (c) { return c.match(KUNCI); }).then(function (r) { return r ? r.text() : null; }).catch(function () { return null; }); } catch (e) { return Promise.resolve(null); } }
+baca().then(function (h) {
+  if (h && h.indexOf('id="home"') > 0) return tampilkan(h, true);
+  return fetch(API + '?mode=html&t=' + Date.now(), { credentials: 'omit', cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
+    if (t.indexOf('id="home"') < 0) throw new Error('Isi tidak dikenal');
+    var simpan = window.caches ? caches.open(SIMPAN).then(function (c) { return c.put(KUNCI, new Response(t, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }).catch(function () {}) : Promise.resolve();
+    return simpan.then(function () { tampilkan(t, false); });
+  });
+}).catch(function (e) { console.error(e); document.getElementById('tunggu').style.display = 'none'; document.getElementById('gagal').style.display = 'block'; });
+</script>
+</body>
+</html>
